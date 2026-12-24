@@ -1,0 +1,434 @@
+<!doctype html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#0e1116">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<title>Мой VPN</title>
+<style>
+  :root {
+    color-scheme: dark;
+    --bg: #0b0e13;
+    --card: #141922;
+    --line: #232b3a;
+    --text: #e8ecf3;
+    --muted: #8b95a7;
+    --accent: #4f7fff;
+    --off: #5b667a;
+    --err: #ff7a7a;
+  }
+  * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+  html, body { height: 100%; }
+  body {
+    margin: 0;
+    background: var(--bg);
+    color: var(--text);
+    font-family: -apple-system, "Segoe UI", Roboto, sans-serif;
+    display: flex;
+    flex-direction: column;
+    min-height: 100dvh;
+    user-select: none;
+  }
+  .lock {
+    position: fixed; inset: 0; z-index: 50;
+    background: var(--bg);
+    display: flex; flex-direction: column; align-items: center; justify-content: center;
+    padding: 24px;
+  }
+  .lock.hidden { display: none; }
+  .lock .logo {
+    width: 74px; height: 74px; border-radius: 22px; margin-bottom: 18px;
+    background: #1a2233; border: 1px solid var(--line);
+    display: flex; align-items: center; justify-content: center;
+  }
+  .lock .logo span {
+    width: 26px; height: 22px; border: 3px solid var(--accent); border-radius: 5px;
+    position: relative; display: block; margin-top: 12px;
+  }
+  .lock .logo span::before {
+    content: ""; position: absolute; left: 3px; top: -17px;
+    width: 14px; height: 16px; border: 3px solid var(--accent);
+    border-bottom: 0; border-radius: 9px 9px 0 0;
+  }
+  .lock h1 { margin: 0 0 6px; font-size: 21px; }
+  .lock p.sub { margin: 0 0 22px; color: var(--muted); font-size: 14px; text-align: center; }
+  .lock input, .adm-input {
+    width: min(320px, 84vw); text-align: center;
+    padding: 14px; font-size: 22px; letter-spacing: 5px;
+    background: #0c1016; color: var(--text);
+    border: 1px solid var(--line); border-radius: 12px; outline: none;
+  }
+  .lock input:focus, .adm-input:focus { border-color: var(--accent); }
+  .lock button {
+    width: min(320px, 84vw); margin-top: 14px; padding: 14px;
+    font-size: 15px; font-weight: 700; border: 0; border-radius: 12px;
+    background: var(--accent); color: #fff; cursor: pointer;
+  }
+  .lock button:disabled { opacity: .45; cursor: default; }
+  .err { color: var(--err); font-size: 13px; margin-top: 10px; min-height: 18px; }
+  header {
+    padding: 18px 20px 6px;
+    display: flex; align-items: center; justify-content: space-between;
+  }
+  header .name { font-size: 19px; font-weight: 700; letter-spacing: .5px; }
+  header .badge {
+    font-size: 11px; color: var(--muted); border: 1px solid var(--line);
+    border-radius: 999px; padding: 4px 10px;
+  }
+  main { flex: 1; display: flex; flex-direction: column; padding: 0 20px 12px; }
+  .status {
+    margin: 26px auto 8px;
+    width: 148px; height: 148px; border-radius: 50%;
+    display: flex; align-items: center; justify-content: center;
+    background: radial-gradient(circle at 30% 25%, #1d2534, #10141c 70%);
+    border: 1px solid var(--line);
+    transition: box-shadow .4s ease, border-color .4s ease;
+  }
+  .status .inner {
+    width: 96px; height: 96px; border-radius: 50%;
+    border: 2px dashed #2d374a;
+    display: flex; align-items: center; justify-content: center;
+    color: var(--off); font-size: 12px; text-align: center; line-height: 1.2;
+  }
+  .status.on { box-shadow: 0 0 60px rgba(79,127,255,.35); border-color: var(--accent); }
+  .status.on .inner { border-color: var(--accent); color: var(--text); }
+  .state-line { text-align: center; margin: 10px 0 0; font-size: 15px; color: var(--muted); }
+  .state-line b { color: var(--text); font-weight: 600; }
+  .connect {
+    margin: 22px auto 10px; width: 100%; max-width: 340px;
+    padding: 16px; border: 0; border-radius: 14px;
+    font-size: 16px; font-weight: 700; letter-spacing: .3px;
+    background: var(--accent); color: #fff; cursor: pointer;
+  }
+  .connect:active { transform: scale(.98); }
+  .ghost {
+    margin: 0 auto 10px; width: 100%; max-width: 340px;
+    padding: 13px; border-radius: 14px;
+    border: 1px solid #33405a; background: #1a2130;
+    color: #cfe0ff; font-size: 15px; font-weight: 600; cursor: pointer;
+  }
+  .ghost:active { transform: scale(.98); }
+  .hint { text-align: center; font-size: 13px; color: var(--muted); max-width: 320px; margin: 0 auto; line-height: 1.45; }
+  .card {
+    background: var(--card); border: 1px solid var(--line);
+    border-radius: 14px; padding: 14px 16px; margin-top: 14px;
+  }
+  .card p.title { margin: 0 0 10px; font-size: 15px; font-weight: 600; }
+  .card p.body { margin: 0; font-size: 14px; color: var(--muted); line-height: 1.5; }
+  .srv {
+    display: flex; align-items: center; justify-content: space-between;
+    padding: 11px 2px; border-bottom: 1px solid var(--line); font-size: 14px;
+  }
+  .srv:last-child { border-bottom: 0; }
+  .srv .dot { width: 8px; height: 8px; border-radius: 50%; background: var(--off); display: inline-block; margin-right: 8px; }
+  .srv .ping { color: var(--muted); font-size: 12px; }
+  nav {
+    display: flex; border-top: 1px solid var(--line);
+    padding: 6px 6px calc(6px + env(safe-area-inset-bottom, 0px));
+    background: #0c1016;
+  }
+  nav button {
+    flex: 1; background: none; border: 0; padding: 9px 4px;
+    color: var(--muted); font-size: 11px; cursor: pointer;
+  }
+  nav button.active { color: var(--accent); }
+  .tab { display: none; }
+  .tab.active { display: block; }
+  .danger {
+    width: 100%; margin-top: 12px; padding: 12px;
+    border-radius: 10px; border: 1px solid #4a2a2a;
+    background: #201418; color: #ff9a9a; font-size: 14px; cursor: pointer;
+  }
+  .adm-wrap { display: flex; flex-direction: column; align-items: center; padding-top: 26px; }
+  .adm-wrap p { color: var(--muted); font-size: 14px; text-align: center; margin: 0 0 16px; line-height: 1.45; }
+  .adm-btn {
+    width: min(320px, 84vw); margin-top: 14px; padding: 14px;
+    font-size: 15px; font-weight: 700; border: 0; border-radius: 12px;
+    background: var(--accent); color: #fff; cursor: pointer;
+  }
+  .toast {
+    position: fixed; left: 50%; bottom: 84px; transform: translateX(-50%) translateY(20px);
+    background: #1d2433; border: 1px solid #2e3950; color: var(--text);
+    padding: 11px 16px; border-radius: 12px; font-size: 13px; max-width: 86vw;
+    opacity: 0; pointer-events: none; transition: .25s ease; z-index: 60;
+  }
+  .toast.show { opacity: 1; transform: translateX(-50%) translateY(0); }
+</style>
+</head>
+<body>
+
+<div class="lock" id="lock">
+  <div class="logo"><span></span></div>
+  <h1>Мой VPN</h1>
+  <p class="sub">Первый запуск. Введите код доступа из 8 цифр</p>
+  <input id="lockInput" inputmode="numeric" maxlength="8" autocomplete="off" placeholder="••••••••">
+  <button id="lockBtn">Войти</button>
+  <div class="err" id="lockErr"></div>
+</div>
+
+<header>
+  <div class="name">Мой VPN</div>
+  <div class="badge">v0.3 · без VPN</div>
+</header>
+
+<main>
+  <section class="tab active" id="tab-home">
+    <div class="status" id="statusCircle">
+      <div class="inner">не&nbsp;подключено</div>
+    </div>
+    <p class="state-line">Статус: <b>отключено</b></p>
+    <button class="connect" id="btnConnect">Подключить</button>
+    <p class="hint">VPN-ядро ещё не добавлено. Подключение появится в следующей версии.</p>
+    <button class="ghost" id="btnDownload">Скачать приложение</button>
+
+    <div class="card">
+      <div class="srv"><span><span class="dot"></span>Амстердам</span><span class="ping">скоро</span></div>
+      <div class="srv"><span><span class="dot"></span>Франкфурт</span><span class="ping">скоро</span></div>
+      <div class="srv"><span><span class="dot"></span>Хельсинки</span><span class="ping">скоро</span></div>
+    </div>
+  </section>
+
+  <section class="tab" id="tab-about">
+    <div class="card" style="margin-top:26px">
+      <p class="title">Что это</p>
+      <p class="body">
+        Приложение-оболочка: статус соединения, список серверов и панель управления.
+        VPN-ядро (VLESS + REALITY) подключается следующим шагом — как только появится сервер.
+      </p>
+    </div>
+    <div class="card">
+      <p class="title">Код доступа</p>
+      <p class="body">
+        Код нужен один раз — при первом запуске на устройстве. Дальше приложение открывается без него.
+        А для входа в панель управления код спрашивается каждый раз.
+      </p>
+    </div>
+    <div class="card">
+      <p class="title">Установка</p>
+      <p class="body">
+        <b style="color:var(--text)">Android:</b> откройте файл в Chrome → меню ⋮ → «Добавить на главный экран».<br><br>
+        <b style="color:var(--text)">Windows:</b> откройте файл в Chrome или Edge → меню ⋮ → «Создать ярлык» → «Открывать как окно».
+      </p>
+    </div>
+  </section>
+
+  <section class="tab" id="tab-admin">
+    <div class="adm-wrap" id="adminGate">
+      <p>Панель управления.<br>Введите код доступа из 8 цифр</p>
+      <input id="adminInput" class="adm-input" inputmode="numeric" maxlength="8" autocomplete="off" placeholder="••••••••">
+      <button class="adm-btn" id="adminBtn">Войти</button>
+      <div class="err" id="adminErr"></div>
+    </div>
+
+    <div id="adminBody" style="display:none">
+      <div class="card" style="margin-top:26px">
+        <p class="title">Серверы</p>
+        <div class="srv"><span><span class="dot"></span>Амстердам</span><span class="ping">скоро</span></div>
+        <div class="srv"><span><span class="dot"></span>Франкфурт</span><span class="ping">скоро</span></div>
+        <div class="srv"><span><span class="dot"></span>Хельсинки</span><span class="ping">скоро</span></div>
+      </div>
+      <div class="card">
+        <p class="title">Устройство</p>
+        <p class="body">
+          Это устройство активировано. Здесь можно сбросить активацию —
+          тогда при следующем запуске приложение снова попросит код.
+        </p>
+        <button class="danger" id="btnForget">Забыть устройство и выйти</button>
+      </div>
+    </div>
+  </section>
+</main>
+
+<nav>
+  <button class="active" data-tab="home">Соединение</button>
+  <button data-tab="about">О приложении</button>
+  <button data-tab="admin">Панель</button>
+</nav>
+
+<div class="toast" id="toast"></div>
+
+<script>
+(() => {
+  const $ = (id) => document.getElementById(id);
+
+  const store = {
+    get(k) { try { return localStorage.getItem(k); } catch (e) { return null; } },
+    set(k, v) { try { localStorage.setItem(k, v); } catch (e) {} },
+    del(k) { try { localStorage.removeItem(k); } catch (e) {} }
+  };
+
+  const VALID_CODE = "47254960";
+  const MAX_FAILS = 5;
+  const BLOCK_MS = 30000;
+
+  let fails = 0;
+  let blockedUntil = 0;
+  let adminSession = false;
+
+  const lock = $("lock");
+  const lockInput = $("lockInput");
+  const lockBtn = $("lockBtn");
+  const lockErr = $("lockErr");
+  const toastEl = $("toast");
+  let toastTimer = null;
+
+  function toast(text) {
+    toastEl.textContent = text;
+    toastEl.classList.add("show");
+    clearTimeout(toastTimer);
+    toastTimer = setTimeout(() => toastEl.classList.remove("show"), 2600);
+  }
+
+  function showLock() {
+    lock.classList.remove("hidden");
+    lockInput.value = "";
+    lockErr.textContent = "";
+    setTimeout(() => { try { lockInput.focus(); } catch (e) {} }, 60);
+  }
+  function hideLock() { lock.classList.add("hidden"); }
+
+  function tryUnlock() {
+    const now = Date.now();
+    if (now < blockedUntil) {
+      const left = Math.ceil((blockedUntil - now) / 1000);
+      lockErr.textContent = "Слишком много попыток. Подождите " + left + " с.";
+      return;
+    }
+
+    const code = lockInput.value.replace(/\D/g, "");
+    lockInput.value = code;
+
+    if (code.length !== 8) {
+      lockErr.textContent = "Код состоит из 8 цифр";
+      return;
+    }
+
+    if (code !== VALID_CODE) {
+      fails += 1;
+      lockInput.value = "";
+      if (fails >= MAX_FAILS) {
+        fails = 0;
+        blockedUntil = now + BLOCK_MS;
+        lockBtn.disabled = true;
+        lockErr.textContent = "Слишком много попыток. Подождите 30 секунд.";
+        setTimeout(() => { lockBtn.disabled = false; lockErr.textContent = ""; }, BLOCK_MS);
+      } else {
+        lockErr.textContent = "Неверный код доступа";
+      }
+      return;
+    }
+
+    fails = 0;
+    lockErr.textContent = "";
+    lockInput.value = "";
+    store.set("unlocked", "1");
+    hideLock();
+    toast("Устройство активировано");
+  }
+
+  lockBtn.addEventListener("click", tryUnlock);
+  lockInput.addEventListener("keydown", (e) => { if (e.key === "Enter") tryUnlock(); });
+  lockInput.addEventListener("input", () => {
+    lockInput.value = lockInput.value.replace(/\D/g, "").slice(0, 8);
+  });
+
+  if (store.get("unlocked") === "1") hideLock(); else showLock();
+
+  const adminGate = $("adminGate");
+  const adminBody = $("adminBody");
+  const adminInput = $("adminInput");
+  const adminErr = $("adminErr");
+
+  function refreshAdmin() {
+    if (adminSession) {
+      adminGate.style.display = "none";
+      adminBody.style.display = "block";
+    } else {
+      adminGate.style.display = "flex";
+      adminBody.style.display = "none";
+      adminInput.value = "";
+      adminErr.textContent = "";
+    }
+  }
+
+  $("adminBtn").addEventListener("click", () => {
+    const code = adminInput.value.replace(/\D/g, "");
+    adminInput.value = code;
+    if (code.length !== 8) {
+      adminErr.textContent = "Код состоит из 8 цифр";
+      return;
+    }
+    if (code !== VALID_CODE) {
+      adminErr.textContent = "Неверный код доступа";
+      adminInput.value = "";
+      return;
+    }
+    adminSession = true;
+    adminErr.textContent = "";
+    refreshAdmin();
+    toast("Панель управления открыта");
+  });
+  adminInput.addEventListener("keydown", (e) => { if (e.key === "Enter") $("adminBtn").click(); });
+  adminInput.addEventListener("input", () => {
+    adminInput.value = adminInput.value.replace(/\D/g, "").slice(0, 8);
+  });
+
+  $("btnForget").addEventListener("click", () => {
+    store.del("unlocked");
+    adminSession = false;
+    openTab("home");
+    showLock();
+    toast("Активация сброшена");
+  });
+
+  function saveBlob(blob, name) {
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement("a");
+    a.href = url;
+    a.download = name;
+    document.body.appendChild(a);
+    a.click();
+    setTimeout(() => { URL.revokeObjectURL(url); a.remove(); }, 1000);
+  }
+
+  async function downloadApp() {
+    try {
+      const res = await fetch("app.apk", { cache: "no-store" });
+      const ct = (res.headers.get("content-type") || "").toLowerCase();
+      if (res.ok && !ct.includes("text/html")) {
+        saveBlob(await res.blob(), "app.apk");
+        toast("Загрузка app.apk началась");
+        return;
+      }
+    } catch (e) {}
+
+    const html = "<!doctype html>\n" + document.documentElement.outerHTML;
+    saveBlob(new Blob([html], { type: "text/html" }), "myvpn.html");
+    toast("APK ещё не собран — скачан файл приложения");
+  }
+
+  $("btnDownload").addEventListener("click", downloadApp);
+
+  $("btnConnect").addEventListener("click", () => {
+    toast("VPN пока не подключён: ядро добавят в следующей версии");
+  });
+
+  function openTab(name) {
+    document.querySelectorAll("nav button").forEach((b) => {
+      b.classList.toggle("active", b.dataset.tab === name);
+    });
+    document.querySelectorAll(".tab").forEach((t) => t.classList.remove("active"));
+    $("tab-" + name).classList.add("active");
+    if (name === "admin") refreshAdmin();
+  }
+
+  document.querySelectorAll("nav button").forEach((btn) => {
+    btn.addEventListener("click", () => openTab(btn.dataset.tab));
+  });
+})();
+</script>
+</body>
+</html>
